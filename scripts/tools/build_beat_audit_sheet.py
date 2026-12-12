@@ -225,6 +225,15 @@ def build_preflight_audit_sheet(
             sub = beat.get(side)
             if isinstance(sub, dict) and sub.get("asset"):
                 assets_used.append(str(sub["asset"]))
+        cprop = beat.get("centerProp") if beat.get("centerProp") is not None else beat.get("center")
+        if isinstance(cprop, str) and cprop.strip():
+            assets_used.append(cprop.strip())
+        elif isinstance(cprop, dict) and cprop.get("asset"):
+            assets_used.append(str(cprop["asset"]))
+        if mode == "stage_group" and isinstance(beat.get("items"), list):
+            for it in beat["items"]:
+                if isinstance(it, dict) and it.get("asset"):
+                    assets_used.append(str(it["asset"]))
 
         primary_tier, tier_color = _classify_asset_tier(assets_used[0] if assets_used else "")
         if any(_classify_asset_tier(a)[0] == "LEGACY-RISK" for a in assets_used):
@@ -270,13 +279,32 @@ def build_preflight_audit_sheet(
         elif mode == "dual_interact":
             left_p = _resolve_asset(str((beat.get("left") or {}).get("asset") or ""), root_dir)
             right_p = _resolve_asset(str((beat.get("right") or {}).get("asset") or ""), root_dir)
-            if left_p:
-                _paste_contain(sheet, left_p, (x0 + 12, img_y0 + 28, x0 + tile_w // 2 - 22, img_y0 + img_h - 12))
-            if right_p:
-                _paste_contain(sheet, right_p, (x0 + tile_w // 2 + 22, img_y0 + 28, x0 + tile_w - 12, img_y0 + img_h - 12))
-            arr = str(beat.get("arrow") or "right")
-            draw.rectangle([x0 + tile_w // 2 - 24, img_y0 + img_h // 2 - 14, x0 + tile_w // 2 + 24, img_y0 + img_h // 2 + 14], fill=(15, 23, 42))
-            draw.text((x0 + tile_w // 2 - 18, img_y0 + img_h // 2 - 9), arr[:5].upper(), fill=(255, 230, 0), font=badge_font)
+            cprop_raw = beat.get("centerProp") if beat.get("centerProp") is not None else beat.get("center")
+            cprop_ref = cprop_raw if isinstance(cprop_raw, str) else (cprop_raw.get("asset") if isinstance(cprop_raw, dict) else "")
+            center_p = _resolve_asset(str(cprop_ref or ""), root_dir)
+            if center_p:
+                if left_p:
+                    _paste_contain(sheet, left_p, (x0 + 8, img_y0 + 24, x0 + tile_w // 3, img_y0 + img_h - 12))
+                _paste_contain(sheet, center_p, (x0 + tile_w // 3 + 4, img_y0 + 44, x0 + 2 * tile_w // 3 - 4, img_y0 + img_h - 24))
+                if right_p:
+                    _paste_contain(sheet, right_p, (x0 + 2 * tile_w // 3, img_y0 + 24, x0 + tile_w - 8, img_y0 + img_h - 12))
+            else:
+                if left_p:
+                    _paste_contain(sheet, left_p, (x0 + 12, img_y0 + 28, x0 + tile_w // 2 - 22, img_y0 + img_h - 12))
+                if right_p:
+                    _paste_contain(sheet, right_p, (x0 + tile_w // 2 + 22, img_y0 + 28, x0 + tile_w - 12, img_y0 + img_h - 12))
+                arr = str(beat.get("arrow") or "right")
+                draw.rectangle([x0 + tile_w // 2 - 24, img_y0 + img_h // 2 - 14, x0 + tile_w // 2 + 24, img_y0 + img_h // 2 + 14], fill=(15, 23, 42))
+                draw.text((x0 + tile_w // 2 - 18, img_y0 + img_h // 2 - 9), arr[:5].upper(), fill=(255, 230, 0), font=badge_font)
+        elif mode == "stage_group":
+            raw_items = beat.get("items") if isinstance(beat.get("items"), list) else []
+            n_it = max(1, len(raw_items))
+            slot_w = max(40, (tile_w - 16) // n_it)
+            for s_i, it in enumerate(raw_items):
+                it_p = _resolve_asset(str((it or {}).get("asset") or ""), root_dir) if isinstance(it, dict) else None
+                if it_p:
+                    sx0 = x0 + 8 + s_i * slot_w
+                    _paste_contain(sheet, it_p, (sx0, img_y0 + 22, sx0 + slot_w - 4, img_y0 + img_h - 12))
         elif mode == "coin_rain":
             p = _resolve_asset(assets_used[0], root_dir) if assets_used else None
             if p:

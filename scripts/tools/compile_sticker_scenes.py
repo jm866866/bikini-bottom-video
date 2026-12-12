@@ -10,7 +10,8 @@
 支持的演出模式 (beat.mode)：
   - black_hook     : 纯黑底红晕毛笔大字（片头 Hook & 默认片尾金句连击首尾呼应）
   - center_sticker : 亮色比奇堡全景 + 居中大尺寸贴纸（可选对话气泡 / 悬浮大标签）
-  - dual_interact  : 亮色全景 + 左右双贴纸对比/交易 + 中间动态红/黄箭头与数值标签
+  - dual_interact  : 亮色全景 + 左右双贴纸对比/交易 + 中间动态红/黄箭头或可选 centerProp 道具贴纸
+  - stage_group    : 亮色全景 + 2–4 张独立贴纸同框舞台（如左角色 + 中间道具 + 右角色对手戏）
   - chart_line     : 亮色全景上直接绘制高对比 SVG 折线生长动画（零暗黑卡片框）
   - blur_impact    : 高斯模糊背景（或 black_glow 黑底发光道具）+ 居中大号粗描边三连冲击大字
   - coin_rain      : 高斯模糊背景 + 真实金币/道具贴纸自上而下飘落旋转粒子雨
@@ -61,6 +62,7 @@ VALID_MODES = {
     "black_hook",
     "center_sticker",
     "dual_interact",
+    "stage_group",
     "chart_line",
     "blur_impact",
     "coin_rain",
@@ -158,6 +160,27 @@ def validate_storyboard_quality(
                     val = str(sub.get("asset") or "").strip()
                     if val:
                         beat_assets.append(val.replace("\\", "/"))
+            cprop = beat.get("centerProp") if beat.get("centerProp") is not None else beat.get("center")
+            if isinstance(cprop, str) and cprop.strip():
+                beat_assets.append(cprop.strip().replace("\\", "/"))
+            elif isinstance(cprop, dict):
+                val = str(cprop.get("asset") or "").strip()
+                if val:
+                    beat_assets.append(val.replace("\\", "/"))
+            if mode == "stage_group":
+                raw_items = beat.get("items")
+                if not isinstance(raw_items, list) or not (2 <= len(raw_items) <= 4):
+                    errors.append(
+                        f"[STAGE_GROUP_INVALID_ITEMS] {bid} 使用 stage_group，但 items 必须为 2–4 项数组。"
+                    )
+                else:
+                    for it_idx, it in enumerate(raw_items, start=1):
+                        if not isinstance(it, dict) or not str(it.get("asset") or "").strip():
+                            errors.append(
+                                f"[STAGE_GROUP_MISSING_ASSET] {bid} 的 items[{it_idx}] 缺少非空 asset 路径。"
+                            )
+                        else:
+                            beat_assets.append(str(it["asset"]).strip().replace("\\", "/"))
 
             for ap in beat_assets:
                 asset_counts[ap] = asset_counts.get(ap, 0) + 1
@@ -241,10 +264,19 @@ def validate_storyboard_quality(
                     f"{sorted(set(matched_legacy))}，会导致前后换装穿帮，请统一画入 2x2 情景贴纸。"
                 )
 
+    # 非阻断导演提示：长剧情正文若全程 0 次多主体互动（既无 dual_interact 也无 stage_group），提醒避免单人独角戏
+    multi_subject_count = sum(1 for b in body_beats if b["mode"] in ("dual_interact", "stage_group"))
+    if body_n >= 6 and multi_subject_count == 0:
+        warnings.append(
+            f"[NO_MULTI_SUBJECT_BEAT] 正文区共 {body_n} 个镜头，尚无 dual_interact / stage_group 多主体同框镜头；"
+            "建议在交易/行骗/对质桥段安排双人+道具同框以增强剧情张力。"
+        )
+
     return {
         "ok": len(errors) == 0,
         "bodyBeatCount": body_n,
         "blurImpactCount": sum(1 for b in body_beats if b["mode"] == "blur_impact"),
+        "multiSubjectBeatCount": multi_subject_count,
         "errors": errors,
         "warnings": warnings,
     }
@@ -527,7 +559,7 @@ def _render_scene_html(
             )
             _emit_motion_js(js_lines, bid, motion, st, en, is_last=(idx == len(windows) - 1))
 
-        # ---- 模式 3：双贴纸对比/交易交互 ----
+        # ---- 模式 3：双贴纸对比/交易交互（可选 centerProp 中间道具同框）----
         elif mode == "dual_interact":
             left_obj = beat.get("left") or {}
             right_obj = beat.get("right") or {}
@@ -535,14 +567,25 @@ def _render_scene_html(
             r_rel = _stage_asset(str(right_obj.get("asset") or ""), project_dir, copied_map, root_dir=root_dir)
             l_lbl = str(left_obj.get("label") or "").strip()
             r_lbl = str(right_obj.get("label") or "").strip()
+            cprop_raw = beat.get("centerProp") if beat.get("centerProp") is not None else beat.get("center")
+            cprop_rel = ""
+            cprop_lbl = ""
+            cprop_scale = 1.0
+            if isinstance(cprop_raw, str) and cprop_raw.strip():
+                cprop_rel = _stage_asset(cprop_raw.strip(), project_dir, copied_map, root_dir=root_dir)
+            elif isinstance(cprop_raw, dict) and str(cprop_raw.get("asset") or "").strip():
+                cprop_rel = _stage_asset(str(cprop_raw["asset"]).strip(), project_dir, copied_map, root_dir=root_dir)
+                cprop_lbl = str(cprop_raw.get("label") or "").strip()
+                cprop_scale = float(cprop_raw.get("scale", 1.0))
+
             arrow = str(beat.get("arrow") or "right").strip().lower()
             arrow_color = "#FF3B30" if arrow in ("down", "crash", "red", "steal", "attack") else "#FFE600"
             if arrow == "vs":
-                center_el = (
+                arrow_el = (
                     f'<div id="{bid}-arr" class="dual-vs" data-layout-ignore>VS</div>'
                 )
             elif arrow == "none":
-                center_el = ""
+                arrow_el = ""
             else:
                 if arrow in ("down", "crash"):
                     arrow_path = "M 18 28 Q 95 16 168 68 M 144 70 L 172 70 L 164 44"
@@ -550,14 +593,35 @@ def _render_scene_html(
                     arrow_path = "M 170 50 L 22 50 M 46 28 L 18 50 L 46 72"
                 else:
                     arrow_path = "M 18 50 L 168 50 M 144 28 L 172 50 L 144 72"
-                center_el = (
+                arrow_el = (
                     f'<svg id="{bid}-arr" class="dual-arrow" viewBox="0 0 190 100" data-layout-ignore>'
                     f'<path d="{arrow_path}" fill="none" stroke="#0B0F17" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />'
                     f'<path d="{arrow_path}" fill="none" stroke="{arrow_color}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />'
                     f'</svg>'
                 )
+
+            if cprop_rel:
+                center_el = (
+                    f'<div id="{bid}-c" class="dual-center">'
+                    + (f'<div class="price-tag dual-center-tag">{_esc(cprop_lbl)}</div>' if cprop_lbl else "")
+                    + f'<img class="dual-center-prop" style="--s:{cprop_scale:.2f};" src="{_esc(cprop_rel)}" alt="" />'
+                    + arrow_el
+                    + '</div>'
+                )
+            else:
+                center_el = arrow_el
+
+            badge = str(beat.get("badge") or "").strip()
+            bubble = str(beat.get("bubble") or "").strip()
+            extra_html = ""
+            if bubble:
+                extra_html += f'<div class="speech-bubble" data-layout-ignore>{_esc(bubble)}</div>'
+            if badge:
+                extra_html += f'<div class="float-badge" data-layout-ignore>{_esc(badge)}</div>'
+
+            wrap_cls = "beat-layer dual-wrap dual-with-center" if cprop_rel else "beat-layer dual-wrap"
             dom_blocks.append(
-                f'      <div id="{bid}" class="beat-layer dual-wrap">'
+                f'      <div id="{bid}" class="{wrap_cls}">'
                 f'<div id="{bid}-l" class="dual-side">'
                 + (f'<div class="price-tag">{_esc(l_lbl)}</div>' if l_lbl else "")
                 + f'<img class="dual-sticker" src="{_esc(l_rel)}" alt="" /></div>'
@@ -565,19 +629,81 @@ def _render_scene_html(
                 + f'<div id="{bid}-r" class="dual-side">'
                 + (f'<div class="price-tag">{_esc(r_lbl)}</div>' if r_lbl else "")
                 + f'<img class="dual-sticker" src="{_esc(r_rel)}" alt="" /></div>'
-                f'</div>'
+                + extra_html
+                + f'</div>'
             )
             mid_t = round(st + min(dur * 0.42, 0.9), 3)
             js_lines.append(f'    tl.set("#{bid}", {{ opacity: 0 }}, 0);')
             js_lines.append(f'    tl.set("#{bid}-l", {{ x: -120, opacity: 0 }}, 0);')
             js_lines.append(f'    tl.set("#{bid}-r", {{ x: 120, opacity: 0 }}, 0);')
-            if arrow != "none":
+            if cprop_rel:
+                js_lines.append(f'    tl.set("#{bid}-c", {{ opacity: 0, scale: 0.65, y: 24 }}, 0);')
+            elif arrow != "none":
                 js_lines.append(f'    tl.set("#{bid}-arr", {{ opacity: 0, scale: 0.6 }}, 0);')
             js_lines.append(f'    tl.set("#{bid}", {{ opacity: 1 }}, {st:.3f});')
             js_lines.append(f'    tl.to("#{bid}-l", {{ x: 0, opacity: 1, duration: 0.28, ease: "back.out(1.4)" }}, {st:.3f});')
-            if arrow != "none":
+            if cprop_rel:
+                c_t = round(st + min(dur * 0.24, 0.45), 3)
+                js_lines.append(f'    tl.to("#{bid}-c", {{ opacity: 1, scale: 1.0, y: 0, duration: 0.26, ease: "back.out(1.6)" }}, {c_t:.3f});')
+            elif arrow != "none":
                 js_lines.append(f'    tl.to("#{bid}-arr", {{ opacity: 1, scale: 1.0, duration: 0.24, ease: "back.out(1.6)" }}, {mid_t:.3f});')
             js_lines.append(f'    tl.to("#{bid}-r", {{ x: 0, opacity: 1, duration: 0.28, ease: "back.out(1.4)" }}, {mid_t:.3f});')
+            if idx < len(windows) - 1:
+                js_lines.append(f'    tl.to("#{bid}", {{ opacity: 0, duration: 0.16 }}, {max(st + 0.12, en - 0.16):.3f});')
+
+        # ---- 模式 3.5：多贴纸同框舞台（2–4 张独立贴纸自由拼对手戏，复用库素材省生图）----
+        elif mode == "stage_group":
+            raw_items = beat.get("items")
+            if not isinstance(raw_items, list) or not (2 <= len(raw_items) <= 4):
+                raise ValueError(f"场景 {scene_spec['id']} beat#{idx + 1} stage_group 需要 2–4 项 items")
+            badge = str(beat.get("badge") or "").strip()
+            bubble = str(beat.get("bubble") or "").strip()
+            extra_html = ""
+            if bubble:
+                extra_html += f'<div class="speech-bubble" data-layout-ignore>{_esc(bubble)}</div>'
+            if badge:
+                extra_html += f'<div class="float-badge" data-layout-ignore>{_esc(badge)}</div>'
+
+            slot_parts: List[str] = []
+            slot_count = len(raw_items)
+            for s_i, item in enumerate(raw_items, start=1):
+                if not isinstance(item, dict) or not str(item.get("asset") or "").strip():
+                    raise ValueError(f"场景 {scene_spec['id']} beat#{idx + 1} stage_group items[{s_i}] 缺少 asset")
+                it_rel = _stage_asset(str(item["asset"]).strip(), project_dir, copied_map, root_dir=root_dir)
+                it_lbl = str(item.get("label") or "").strip()
+                it_role = str(item.get("role") or "").strip().lower()
+                it_scale = float(item.get("scale", 0.86 if it_role == "prop" else 1.0))
+                it_z = int(item.get("zIndex", 3 if it_role == "prop" else 2))
+                role_cls = " group-slot-prop" if it_role == "prop" else ""
+                slot_parts.append(
+                    f'<div id="{bid}-g{s_i}" class="group-slot{role_cls}" style="z-index:{it_z};">'
+                    + (f'<div class="group-label">{_esc(it_lbl)}</div>' if it_lbl else "")
+                    + f'<img class="group-sticker" style="--s:{it_scale:.2f};" src="{_esc(it_rel)}" alt="" />'
+                    + '</div>'
+                )
+            grid_cls = "group-wrap-quad" if (is_portrait and slot_count == 4) else f"group-wrap-n{slot_count}"
+            dom_blocks.append(
+                f'      <div id="{bid}" class="beat-layer group-wrap {grid_cls}">'
+                + "".join(slot_parts)
+                + extra_html
+                + '</div>'
+            )
+            js_lines.append(f'    tl.set("#{bid}", {{ opacity: 0 }}, 0);')
+            step_gap = min(0.22, max(0.08, dur * 0.16))
+            for s_i in range(1, slot_count + 1):
+                if s_i == 1:
+                    init_x = -80
+                elif s_i == slot_count:
+                    init_x = 80
+                else:
+                    init_x = 0
+                js_lines.append(f'    tl.set("#{bid}-g{s_i}", {{ opacity: 0, x: {init_x}, y: 24, scale: 0.78 }}, 0);')
+            js_lines.append(f'    tl.set("#{bid}", {{ opacity: 1 }}, {st:.3f});')
+            for s_i in range(1, slot_count + 1):
+                at_t = round(st + (s_i - 1) * step_gap, 3)
+                js_lines.append(
+                    f'    tl.to("#{bid}-g{s_i}", {{ opacity: 1, x: 0, y: 0, scale: 1.0, duration: 0.28, ease: "back.out(1.45)" }}, {at_t:.3f});'
+                )
             if idx < len(windows) - 1:
                 js_lines.append(f'    tl.to("#{bid}", {{ opacity: 0, duration: 0.16 }}, {max(st + 0.12, en - 0.16):.3f});')
 
@@ -762,6 +888,39 @@ def _render_scene_html(
       -webkit-text-stroke: 8px #0B0F17; paint-order: stroke fill;
       text-shadow: 0 8px 18px rgba(0, 0, 0, 0.65);
     }}
+    .dual-with-center .dual-sticker {{
+      width: {"290px" if is_portrait else "430px"}; height: {"380px" if is_portrait else "450px"};
+    }}
+    .dual-center {{
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      flex-shrink: 0;
+    }}
+    .dual-center-prop {{
+      width: {"230px" if is_portrait else "310px"}; height: {"230px" if is_portrait else "310px"};
+      object-fit: contain; transform: scale(var(--s, 1));
+      filter: drop-shadow(0 14px 22px rgba(0, 22, 42, 0.45));
+    }}
+    .dual-center-tag {{ font-size: 46px; }}
+    /* 多贴纸同框舞台（stage_group：2–4 张独立贴纸同屏演对手戏） */
+    .group-wrap {{ justify-content: space-evenly; align-items: center; gap: 20px; padding: 0 24px; }}
+    .group-wrap-quad {{ display: grid; grid-template-columns: repeat(2, 1fr); place-items: center; gap: 18px; }}
+    .group-slot {{ display: flex; flex-direction: column; align-items: center; gap: 10px; position: relative; }}
+    .group-sticker {{
+      width: {"270px" if is_portrait else "420px"}; height: {"370px" if is_portrait else "460px"};
+      object-fit: contain; transform: scale(var(--s, 1));
+      filter: drop-shadow(0 16px 24px rgba(0, 22, 42, 0.42));
+    }}
+    .group-wrap-n4 .group-sticker {{
+      width: {"240px" if is_portrait else "340px"}; height: {"290px" if is_portrait else "400px"};
+    }}
+    .group-slot-prop .group-sticker {{
+      width: {"220px" if is_portrait else "320px"}; height: {"260px" if is_portrait else "340px"};
+    }}
+    .group-label {{
+      font-size: 46px; font-weight: 900; color: #FFE600; white-space: nowrap;
+      -webkit-text-stroke: 4px #111827; paint-order: stroke fill;
+      text-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+    }}
     /* 无卡片纯折线 */
     .chart-wrap {{ position: absolute; inset: 0; }}
     .clean-chart {{ width: 76%; max-width: 1060px; height: auto; filter: drop-shadow(0 6px 14px rgba(255,255,255,0.45)); }}
@@ -931,7 +1090,9 @@ def build_storyboard_schema() -> Dict[str, Any]:
             "glowAsset": "str，可选，发光道具贴纸（blur_impact 的 black_glow 底）",
             "left": "{asset, label}（dual_interact 左侧）",
             "right": "{asset, label}（dual_interact 右侧）",
-            "arrow": "str（dual_interact 中间箭头/徽章，如 'vs'）",
+            "centerProp": "str | {asset, label?, scale?}（dual_interact 可选中间道具贴纸，同框演对手戏）",
+            "arrow": "str（dual_interact 中间箭头/徽章，如 'vs' 或 'none'）",
+            "items": "list[{asset, label?, role?, scale?, zIndex?}]（stage_group 2–4 张独立贴纸同框舞台，role='prop' 缩小居中突出道具）",
             "bubble": "str，对话气泡文案",
             "badge": "str，悬浮大标签",
             "quotes": "list[str]（black_hook 毛笔大字）",

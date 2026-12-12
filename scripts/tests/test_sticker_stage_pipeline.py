@@ -22,9 +22,9 @@ TOOLS_DIR = ROOT_DIR / "scripts" / "tools"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-# 依赖本机自备的视觉资产（assets/bikini-bottom/）；未提供时整组跳过。
+# 仅对依赖本机视觉资产（assets/bikini-bottom/）的集成测试按需跳过，其余纯单元测试在无资产 CI 中照常执行。
 _ASSETS = ROOT_DIR / "assets" / "bikini-bottom"
-pytestmark = pytest.mark.skipif(
+_REQUIRES_ASSETS = pytest.mark.skipif(
     not _ASSETS.is_dir(), reason="local media assets (assets/bikini-bottom) not provided"
 )
 
@@ -91,6 +91,7 @@ def test_scene_sticker_1024_preserve_aspect_and_clean_holes(tmp_path: Path, monk
     assert "2-row by 3-column" in prompt_6
 
 
+@_REQUIRES_ASSETS
 def test_recall_candidates_prevents_scene_misroute_and_builds_sheet(tmp_path: Path):
     """边界条件：scene 槽位绝不拿零散道具碰瓷直接进 NEW 批次；prop/character 拼 1 张 candidate_sheet.jpg。"""
     res = recall.recall_candidates(
@@ -114,6 +115,7 @@ def test_recall_candidates_prevents_scene_misroute_and_builds_sheet(tmp_path: Pa
     assert s09["candidates"] == []
 
 
+@_REQUIRES_ASSETS
 def test_compile_sticker_scenes_end_to_end_and_outline_captions(tmp_path: Path):
     """正常路径 + 失败路径：chassis(outline) + storyboard 编译全模式 + sfx 导出 + 缺图报错。"""
     # 1. 准备 8 句 timeline.json
@@ -337,6 +339,7 @@ def test_storyboard_quality_guards_block_lazy_and_mismatched_beats():
     assert any("[ADJACENT_ASSET_REPEAT]" in e for e in adj_audit["errors"])
 
 
+@_REQUIRES_ASSETS
 def test_preflight_beat_audit_sheet_and_recall_tier_badges(tmp_path: Path):
     """正常路径 + 边界：验证全句图文对照预审拼版 100% 覆盖与 recall 新旧分级标牌。"""
     bg = tmp_path / "bg.png"
@@ -390,3 +393,161 @@ def test_preflight_beat_audit_sheet_and_recall_tier_badges(tmp_path: Path):
     assert len(res_2x2["generateBatches"]) == 2
     assert res_2x2["generateBatches"][0]["grid"] == "2x2"
     assert res_2x2["generateBatches"][0]["aspectRatio"] == "1:1"
+
+
+def test_dual_interact_center_prop_and_stage_group_multicharacter(tmp_path: Path):
+    """正常路径 + 边界 + 失败路径：验证 dual_interact.centerProp 与 stage_group 多角色+道具同框编译、预审拼版及门禁。"""
+    bg = tmp_path / "bg.png"
+    char_a = tmp_path / "char_a.png"
+    char_b = tmp_path / "char_b.png"
+    prop_mid = tmp_path / "prop_mid.png"
+    prop_alt = tmp_path / "prop_alt.png"
+    Image.new("RGB", (640, 360), (90, 195, 225)).save(bg)
+    Image.new("RGBA", (220, 220), (255, 220, 40, 255)).save(char_a)
+    Image.new("RGBA", (220, 220), (60, 200, 120, 255)).save(char_b)
+    Image.new("RGBA", (180, 180), (255, 110, 70, 255)).save(prop_mid)
+    Image.new("RGBA", (180, 180), (140, 120, 255, 255)).save(prop_alt)
+
+    tl_rows = [
+        {"index": 1, "narration": "痞老板举着假凭证找海绵宝宝换金币。", "startSec": 0.0, "durationSec": 3.0},
+        {"index": 2, "narration": "中间这块虚高单价牌把两人都骗了。", "startSec": 3.1, "durationSec": 3.0},
+    ]
+    tl_path = tmp_path / "timeline.json"
+    tl_path.write_text(json.dumps(tl_rows, ensure_ascii=False), encoding="utf-8")
+
+    manifest_path = tmp_path / "chassis-manifest.json"
+    manifest = {
+        "width": 1920,
+        "height": 1080,
+        "orientation": "landscape",
+        "staticAssets": {"fontFile": "assets/fonts/font_0.woff2"},
+        "scenes": [
+            {
+                "id": "scene-01-interact",
+                "domId": "scene-01-interact",
+                "compositionSrc": "compositions/scene-01-interact.html",
+                "startSec": 0.0,
+                "durationSec": 6.2,
+                "fromLine": 1,
+                "toLine": 2,
+                "lines": [
+                    {"index": 1, "narration": tl_rows[0]["narration"], "offsetSec": 0.0, "durationSec": 3.0},
+                    {"index": 2, "narration": tl_rows[1]["narration"], "offsetSec": 3.1, "durationSec": 3.0},
+                ],
+            }
+        ],
+    }
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+
+    sb = {
+        "schemaVersion": "2.0-sticker-stage",
+        "orientation": "landscape",
+        "scenes": [
+            {
+                "id": "scene-01-interact",
+                "background": str(bg),
+                "beats": [
+                    {
+                        "id": "B01",
+                        "fromLine": 1,
+                        "toLine": 1,
+                        "mode": "dual_interact",
+                        "left": {"asset": str(char_a), "label": "痞老板"},
+                        "centerProp": {"asset": str(prop_mid), "label": "假单价牌", "scale": 0.95},
+                        "right": {"asset": str(char_b), "label": "海绵宝宝"},
+                        "arrow": "right",
+                    },
+                    {
+                        "id": "B02",
+                        "fromLine": 2,
+                        "toLine": 2,
+                        "mode": "stage_group",
+                        "badge": "三方同框对质",
+                        "items": [
+                            {"asset": str(char_a), "label": "买方"},
+                            {"asset": str(prop_alt), "label": "凭证", "role": "prop", "scale": 0.85},
+                            {"asset": str(char_b), "label": "典当行"},
+                        ],
+                    },
+                ],
+            }
+        ],
+    }
+    # 故意错开相邻复用：B01 与 B02 都用 char_a/char_b 时门禁必须拦截；换不同图可放行
+    audit_adj = compiler.validate_storyboard_quality(sb, manifest)
+    assert any("[ADJACENT_ASSET_REPEAT]" in e for e in audit_adj["errors"])
+
+    # 换独立素材后通过门禁并完成编译 + 预审拼版
+    char_c = tmp_path / "char_c.png"
+    char_d = tmp_path / "char_d.png"
+    Image.new("RGBA", (220, 220), (240, 160, 40, 255)).save(char_c)
+    Image.new("RGBA", (220, 220), (80, 140, 240, 255)).save(char_d)
+    sb["scenes"][0]["beats"][1]["items"][0]["asset"] = str(char_c)
+    sb["scenes"][0]["beats"][1]["items"][2]["asset"] = str(char_d)
+
+    sb_path = tmp_path / "storyboard.json"
+    sb_path.write_text(json.dumps(sb, ensure_ascii=False), encoding="utf-8")
+
+    proj_dir = tmp_path / "project"
+    res = compiler.compile_storyboard(
+        storyboard_path=sb_path,
+        manifest_path=manifest_path,
+        project_dir=proj_dir,
+        root_dir=tmp_path,
+    )
+    assert res["ok"] is True
+    assert res["qualityAudit"]["multiSubjectBeatCount"] == 2
+    scene_html = (proj_dir / "compositions" / "scene-01-interact.html").read_text(encoding="utf-8")
+    assert "dual-with-center" in scene_html
+    assert "dual-center-prop" in scene_html
+    assert "group-wrap-n3" in scene_html
+    assert "group-slot-prop" in scene_html
+
+    # 预审拼版正常渲染不报错
+    audit_jpg = tmp_path / "multi_preflight.jpg"
+    sheet_res = beat_audit.build_preflight_audit_sheet(
+        storyboard_path=sb_path,
+        timeline_path=tl_path,
+        out_path=audit_jpg,
+        cols=2,
+        root_dir=tmp_path,
+    )
+    assert sheet_res["ok"] is True
+    assert audit_jpg.exists() and audit_jpg.stat().st_size > 2000
+
+    # 失败路径：stage_group items 不足 2 项必须被静态门禁拦截
+    bad_group_sb = {
+        "scenes": [
+            {
+                "id": "scene-01-interact",
+                "beats": [
+                    {"id": "BAD1", "fromLine": 1, "toLine": 1, "mode": "stage_group", "items": [{"asset": str(char_a)}]},
+                ],
+            }
+        ]
+    }
+    bad_audit = compiler.validate_storyboard_quality(bad_group_sb, manifest)
+    assert bad_audit["ok"] is False
+    assert any("[STAGE_GROUP_INVALID_ITEMS]" in e for e in bad_audit["errors"])
+
+    # 边界：长剧情 (>=6 正文镜) 全程无 dual_interact / stage_group 发出非阻断告警
+    solo_sb = {
+        "scenes": [
+            {
+                "id": "scene-01-interact",
+                "beats": [
+                    {"id": f"S{i}", "fromLine": 1, "toLine": 1, "mode": "center_sticker", "asset": f"u_{i}.png"}
+                    for i in range(1, 7)
+                ],
+            }
+        ]
+    }
+    solo_audit = compiler.validate_storyboard_quality(solo_sb, manifest)
+    assert solo_audit["ok"] is True
+    assert any("[NO_MULTI_SUBJECT_BEAT]" in w for w in solo_audit["warnings"])
+
+    # Schema 同步声明新模式与字段
+    schema = compiler.build_storyboard_schema()
+    assert "stage_group" in schema["allowedModes"]
+    assert "centerProp" in schema["beat"]
+    assert "items" in schema["beat"]
