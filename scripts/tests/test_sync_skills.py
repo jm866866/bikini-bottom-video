@@ -10,6 +10,7 @@
 import importlib.util
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -28,7 +29,10 @@ sync_skills = _load_module()
 
 
 def _make_junction(link: Path, target: Path) -> None:
-    """用 cmd mklink /J 建 Junction（无需管理员权限）。"""
+    """在 Windows 上用 cmd mklink /J 建 Junction，在 POSIX 上建目录软链接。"""
+    if sys.platform != "win32":
+        os.symlink(str(target), str(link), target_is_directory=True)
+        return
     subprocess.run(
         ["cmd", "/c", "mklink", "/J", str(link), str(target)],
         check=True,

@@ -25,6 +25,7 @@ sync_skills.py — 自动同步 skills.json + 全入口软连接(Junction)治理
     5. 关联项目自动同步
 """
 import json
+import ntpath
 import os
 import re
 import subprocess
@@ -147,10 +148,14 @@ def normalize_link_path(path: str) -> str:
     会把 .agents/skills-old 这类兄弟目录误判为指向正确。
     """
     p = path
+    is_win_path = False
     for prefix in ('\\\\?\\', '\\??\\'):
         if p.startswith(prefix):
             p = p[len(prefix):]
+            is_win_path = True
             break
+    if is_win_path or (len(p) >= 2 and p[1] == ':' and p[0].isalpha()):
+        return ntpath.normcase(ntpath.normpath(p))
     return os.path.normcase(os.path.normpath(p))
 
 
@@ -208,7 +213,10 @@ def ensure_junction_group(root: str, subdir: str, truth: str, entries: list, dry
                         continue
                     reports.append(f'⚠️ {entry}/{subdir} 指向 {target}，应为 {truth}，重建...')
                     try:
-                        os.rmdir(link)
+                        if sys.platform != "win32":
+                            os.unlink(link)
+                        else:
+                            os.rmdir(link)
                         ok, msg = create_junction(link, truth, dry_run)
                         reports.append(msg)
                     except Exception as e:
