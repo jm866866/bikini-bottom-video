@@ -68,7 +68,10 @@ def _write_text(path, text):
 
 
 def _rel(path):
-    return os.path.relpath(path, ROOT).replace(os.sep, "/")
+    try:
+        return os.path.relpath(path, ROOT).replace(os.sep, "/")
+    except ValueError:  # Windows 跨盘符路径（如 D: 仓扫描 C: 临时目录）
+        return str(path).replace(os.sep, "/")
 
 
 # --------------------------------------------------------------------------
