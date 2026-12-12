@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# 环境变量与密钥
+.env
+.env.*
+!.env.example
+*.secret
+*.key
+*.pem
+
+# 运行时产物（本地生成，不入库）
+output/
+raw/
+debug/
+*.log
+*.tmp
+*.temp
+*.cache
+*.bak
+asset-audit-out/
+
+# 大型媒体原料与字体（按需自备，见 assets/README.md）
+assets/bikini-bottom/
+assets/fonts/
+*.mp4
+*.wav
+
+# 本地工具 / 客户端缓存与软连接
+.claude/
+.codex/
+.playwright-cli/
+terminals/
+skills-lock.json
+node_modules/
+**/node_modules/
+
+# 账号与抓取缓存
+*.db
+*cookies*
+*cookie*
+*_user_data_dir/
+**/*_user_data_dir/
+*.jsonl
+*.local.json

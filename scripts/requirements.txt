@@ -1,0 +1,17 @@
+# -*- coding: utf-8 -*-
+# scripts/ 与 content/ 下 Python 代码的外部依赖（要求 Python 3.10+，推荐 3.12+）。
+# 安装：pip install -r scripts/requirements.txt
+
+# —— 核心依赖 ——
+Pillow>=9.0        # 图像处理：封面合成、贴纸抠图
+numpy>=1.23        # 数值计算与素材分类
+PyYAML>=6.0        # 剧本/配置解析
+pytest>=7.0        # 回归测试（scripts/tests/）
+
+# —— 可选：语音时间戳精对齐 ——
+# 体积较大（依赖 ctranslate2 / onnxruntime），不在默认安装中强制拉取。
+# 缺失时 auto_align_and_slice.py 会自动降级为「按字数权重」对齐，不报错。
+# 需要精对齐时再按需安装：pip install -r scripts/requirements-optional.txt
+
+# 说明：OpenAI 兼容生图网关属于可选外部扩展，不在本文件列为硬依赖，
+#       需要时参考 .env.example 自行接入。

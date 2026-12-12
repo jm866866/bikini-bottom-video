@@ -1,0 +1,170 @@
+{
+  "$schema_note": [
+    "封面流派类型化预设 —— 把 content/模板/比奇堡爆款封面视觉设计标准与资产手册.md 的散文参数",
+    "编码成机器可读的唯一事实源。composite_cover.py 通过 load_cover_presets() 消费本文件。",
+    "本文件只做「参数化」与「单一事实源」，不改变任何既有出图逻辑。",
+    "manual 字段保留手册原文出处，便于回溯核对。"
+  ],
+  "version": "1.0.0",
+  "source_manual": "content/模板/比奇堡爆款封面视觉设计标准与资产手册.md",
+  "default_account_preset": "dark_question",
+
+  "canvas": {
+    "9:16": {
+      "width": 1080,
+      "height": 1920,
+      "safe_box": [0, 240, 1080, 1680],
+      "safe_ratio": "3:4",
+      "bleed_px": 240,
+      "note": "竖版双安全区母版：文字与主体严守居中 3:4 安全区 y: 240..1680，上下各 240px 自然延展出血"
+    },
+    "16:9": {
+      "width": 1920,
+      "height": 1080,
+      "safe_box": [240, 0, 1680, 1080],
+      "safe_ratio": "4:3",
+      "bleed_px": 240,
+      "note": "横版双安全区母版：文字与主体严守居中 4:3 安全区 x: 240..1680，左右各 240px 自然延展出血"
+    },
+    "3:4": {
+      "width": 1080,
+      "height": 1440,
+      "safe_box": [0, 0, 1080, 1440],
+      "safe_ratio": "3:4",
+      "bleed_px": 0,
+      "note": "兼容旧版 3:4 画幅，整幅即安全区"
+    }
+  },
+
+  "aliases": {
+    "black_yellow": "dark_question",
+    "deep_blue": "rich_navy",
+    "sky_blue": "cyan_classic"
+  },
+
+  "presets": {
+    "dark_question": {
+      "canonical": true,
+      "alias": "black_yellow",
+      "label": "流派 A【黑黄警戒大字报风】",
+      "benchmark_account": "黑黄警戒大字报风",
+      "recommendation": "爆款 CTR 最高",
+      "positioning": "打工人痛点共鸣、生存危机、揭秘反常识、揭穿割韭菜套路",
+      "suitable_topics": [
+        "债务危机", "在职贫困", "长期主义", "消费祛魅", "网贷陷阱", "洗钱拆解", "预防性储蓄", "债务通缩"
+      ],
+      "palette": {
+        "background": "#000000",
+        "title": "#FFE500",
+        "title_alt": "#FFD200",
+        "series_tag": "#FFFFFF",
+        "stroke": "#000000",
+        "accent": "#FF3B30"
+      },
+      "typography": {
+        "title_font": "特粗黑体 / 综艺大黑 / 方正大黑",
+        "title_lines": 2,
+        "title_emboss_px": "2~4",
+        "series_tag_font": "白色细黑体"
+      },
+      "layout": {
+        "top_block": "居中 2 行明黄痛点冲突大字",
+        "middle_block": "角色与微表情主体",
+        "bottom_block": "固定系列标"
+      },
+      "series_tag": "经济学：比奇堡的故事",
+      "render_fn": "render_dark_question_cover",
+      "prompt_templates": {
+        "reference": "Pure solid black background, strong yellow neon spotlight in the center. An anxious SpongeBob looking completely devastated holding an empty locked glass jar, sweating nervously, pink anger cartoon symbol on top, flat 2D vector cartoon style, clean bold black outline, high contrast, full-bleed 9:16 vertical (key subject inside centered 3:4 safe zone) or 16:9 horizontal (key subject inside centered 4:3 safe zone).",
+        "parameterized": "Pure solid black background, strong yellow neon spotlight in the center. [{EMOTION} {CHARACTER}] [{ACTION_WITH_PROP}], sweating nervously, pink anger cartoon symbol on top, flat 2D vector cartoon style, clean bold black outline, high contrast, {TOPIC_CONCEPT}, full-bleed 9:16 vertical (centered 3:4 safe zone) or 16:9 horizontal (centered 4:3 safe zone).",
+        "slots": ["EMOTION", "CHARACTER", "ACTION_WITH_PROP", "TOPIC_CONCEPT"]
+      }
+    },
+
+    "rich_navy": {
+      "canonical": true,
+      "alias": "deep_blue",
+      "label": "流派 B【深蓝经管期刊风】",
+      "benchmark_account": "深蓝经管期刊风",
+      "recommendation": "学术专业质感最高",
+      "positioning": "财商觉醒、系统商业模型、金融思维、认知升级",
+      "suitable_topics": [
+        "复利思维", "诱饵效应", "能力溢价", "尾九定价", "存钱与赚钱", "沉没成本"
+      ],
+      "palette": {
+        "background_from": "#0B1B3D",
+        "background_to": "#020612",
+        "header": "#FFFFFF",
+        "bottom_concept": "#FFFFFF",
+        "bottom_subtext": "#FF3B30",
+        "stroke": "#000000",
+        "accent": "#FF3B30"
+      },
+      "typography": {
+        "header_font": "权威宋体 / 报纸衬线体",
+        "bottom_font": "超大白色横向极致拉伸变形字",
+        "bottom_subtext_font": "红色高亮副标"
+      },
+      "layout": {
+        "top_block": "固定 Header「经济学」+ 辅助小标「比奇堡里的经济真相」",
+        "middle_block": "角色围绕本期具体生活道具互动（严禁满屏金币堆砌与 $ / ₿ 符号）",
+        "bottom_block": "横向拉伸大字 + 红色高亮副标"
+      },
+      "series_tag": "比奇堡里的经济真相",
+      "render_fn": "render_rich_navy_cover",
+      "prompt_templates": {
+        "reference": "Deep ocean navy blue to black gradient background, soft center studio lighting. SpongeBob SquarePants comparing a Krabby Patty and a giant blank price tag with a surprised expression, neat 2D vector sticker illustration, bold clean outlines, everyday diner counter prop, no coins, no currency symbols, full-bleed 9:16 vertical (centered 3:4 safe zone) or 16:9 horizontal (centered 4:3 safe zone).",
+        "parameterized": "Deep ocean navy blue to black gradient background, soft center studio lighting. [{EMOTION} {CHARACTER}] [{ACTION_WITH_PROP}], neat 2D vector sticker illustration, bold clean outlines, {FINANCIAL_OR_TECH_CONCEPT}, full-bleed 9:16 vertical (centered 3:4 safe zone) or 16:9 horizontal (centered 4:3 safe zone).",
+        "slots": ["EMOTION", "CHARACTER", "ACTION_WITH_PROP", "FINANCIAL_OR_TECH_CONCEPT"]
+      }
+    },
+
+    "cyan_classic": {
+      "canonical": true,
+      "alias": "sky_blue",
+      "label": "流派 C【美漫亮蓝动画风】",
+      "benchmark_account": "美漫亮蓝群像风",
+      "recommendation": "泛大众亲和力最高",
+      "positioning": "原汁原味动画故事、轻松看懂商业常识、群像戏",
+      "suitable_topics": [
+        "公司职位简称", "公司高管架构", "飞轮效应", "马太效应", "消费心理"
+      ],
+      "palette": {
+        "background_from": "#5EC8E5",
+        "background_to": "#89D9ED",
+        "header": "#FFFFFF",
+        "bottom_concept": "#E02424",
+        "stroke": "#000000",
+        "accent": "#E02424"
+      },
+      "typography": {
+        "header_font": "波浪弧形排列的白色卡通花体",
+        "header_stroke_px": 3,
+        "bottom_font": "鲜红色立体卡通泡泡字 + 黑色外描边"
+      },
+      "layout": {
+        "top_block": "固定 Header「比奇堡故事」+ 3px 极重纯黑描边 + 黑色下投影",
+        "middle_block": "群像立绘（九大高管西装革履并排 / 蟹老板与海绵宝宝并立 / 实验室场景）",
+        "bottom_block": "立体卡通泡泡大字"
+      },
+      "series_tag": "比奇堡故事",
+      "render_fn": "render_cyan_classic_cover",
+      "prompt_templates": {
+        "reference": "Bright vibrant sky blue underwater background, SpongeBob SquarePants and Mr. Krabs wearing formal business suits standing side by side, confident cartoon expressions, classic Nickelodeon aesthetic, thick black outlines, bold 2D flat vector, full-bleed 9:16 vertical (centered 3:4 safe zone) or 16:9 horizontal (centered 4:3 safe zone).",
+        "parameterized": "Bright vibrant sky blue underwater background, [{CHARACTER_A} and {CHARACTER_B}] wearing formal business suits standing side by side, [{EXPRESSION_AND_INTERACTION}], classic Nickelodeon aesthetic, thick black outlines, bold 2D flat vector, {TOPIC_CONCEPT}, full-bleed 9:16 vertical (centered 3:4 safe zone) or 16:9 horizontal (centered 4:3 safe zone).",
+        "slots": ["CHARACTER_A", "CHARACTER_B", "EXPRESSION_AND_INTERACTION", "TOPIC_CONCEPT"]
+      }
+    }
+  },
+
+  "workflow_contract": {
+    "single_template_lock": "1 个账号主页只锁定 1 套排版母版，严禁同账号主页混排 dark_question / rich_navy / cyan_classic",
+    "required_outputs": [
+      "style_preset",
+      "cover_lines.json",
+      "character_prompt",
+      "layout_schema"
+    ],
+    "cover_lines_rule": "line1（4–6 字诱因）+ line2（5–7 字反常识后果）+ seriesTag，可通过 composite_cover.py --validate-cover-json 校验"
+  }
+}

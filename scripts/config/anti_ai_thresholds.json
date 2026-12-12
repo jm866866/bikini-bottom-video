@@ -1,0 +1,62 @@
+{
+  "_readme": [
+    "反 AI 味门禁阈值 —— 全工作区唯一事实源 (SSOT)。",
+    "任何脚本/文档需要这些数字时，必须从此文件读取或引用，严禁再次硬编码。",
+    "权威口径：gate 段是本仓唯一阻断依据（由 gatekeeper.py / auto_heal_linter.py 消费）。"
+  ],
+  "version": "1.2.0",
+  "established": "2026-10-16",
+
+  "gate": {
+    "_desc": "运行时质量门禁（权威阻断依据）。消费方：scripts/lint/auto_heal_linter.py::evaluate_metrics, scripts/lint/gatekeeper.py --stage script",
+    "cv_min": 0.35,
+    "ttr_min": 0.65,
+    "buzzword_max": 0,
+    "forbidden_word_max": 0
+  },
+
+  "diagnostic": {
+    "_desc": "辅助节奏诊断参考线（需与 gate 段一致；本仓阻断以 gate 段为准）。",
+    "cv_min": 0.35,
+    "ttr_min": 0.65,
+    "burstiness_min": 3.0,
+    "long_text_char_min": 300,
+    "comma_ratio_min": 0.70,
+    "period_over_comma_max": 0.3,
+    "short_text_char_max": 100,
+    "short_text_sentence_max": 3
+  },
+
+  "sentence_length": {
+    "_desc": "口播单句长度三级梯度（字）。消费方：scripts/lint/gatekeeper.py, scripts/lint/auto_heal_linter.py",
+    "golden_min": 8,
+    "golden_max": 15,
+    "transition_max": 24,
+    "hard_max": 25,
+    "force_split_at": 28
+  },
+
+  "line_count": {
+    "_desc": "口播文案分句行数区间（行，兼容标准短快档 12~16 行与深度机制档 15~28 行）。消费方：scripts/lint/gatekeeper.py --stage script",
+    "recommend_min": 10,
+    "recommend_max": 28,
+    "hard_min": 3,
+    "hard_max": 40
+  },
+
+  "script_length": {
+    "_desc": "口播文案总字数区间（字，兼容标准短快档 ~1 分钟与深度机制档 1.2~2 分钟）。消费方：scripts/lint/gatekeeper.py --stage script",
+    "recommend_min": 240,
+    "recommend_max": 600,
+    "warn_min": 220,
+    "warn_max": 650,
+    "hard_min": 60,
+    "hard_max": 720
+  },
+
+  "burstiness": {
+    "_desc": "突发性代理（相邻句长差均值）。当前门禁只告警不阻断，故 blocking=false 必须与实际代码一致。",
+    "min": 3.0,
+    "blocking": false
+  }
+}

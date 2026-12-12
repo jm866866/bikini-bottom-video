@@ -1,0 +1,5 @@
+# -*- coding: utf-8 -*-
+# 可选重型依赖（仅在需要 Whisper 逐句精对齐或视频转录时安装）
+# 安装：pip install -r scripts/requirements-optional.txt
+
+faster-whisper>=1.0
